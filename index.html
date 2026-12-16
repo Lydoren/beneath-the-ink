@@ -7,11 +7,12 @@
 <meta name="description" content="在青绿山水画中用可见光、红外反射与紫外诱导可见荧光寻找笔墨的前后变化，亲手完成一次有依据、可撤销的数字修复。">
 <title>画里还有一幅画 · 丹青探微</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<script defer src="assets/scroll.js"></script>
-<script defer src="pigments.js"></script>
-<script defer src="optics.js"></script>
-<script defer src="studio.js"></script>
+<link rel="preload" href="assets/cover.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="style.css?v=216">
+<script defer src="sound.js?v=216"></script>
+<script defer src="pigments.js?v=216"></script>
+<script defer src="optics.js?v=216"></script>
+<script defer src="studio.js?v=216"></script>
 </head>
 <body data-page="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -32,6 +33,9 @@
   <symbol id="zoomOut" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13"/><path d="M9 15h12"/></symbol>
   <symbol id="zoomIn" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13"/><path d="M9 15h12M15 9v12"/></symbol>
   <symbol id="corner" viewBox="0 0 26 26"><path d="M0 26V10h17v7H9V1h17m0 5H14v16H0m5 4V14h17V1" stroke-width="1.1"/></symbol>
+  <symbol id="wide" viewBox="0 0 32 32"><path d="M3 12V3h9m8 0h9v9m0 8v9h-9m-8 0H3v-9"/></symbol>
+  <symbol id="lens" viewBox="0 0 32 32"><circle cx="13" cy="13" r="10"/><path d="m20 20 9 9M7 13h12m-6-6v12"/></symbol>
+  <symbol id="play" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="m13 10 9 6-9 6z" fill="currentColor"/></symbol>
  </defs>
 </svg>
 <div id="shell">
@@ -45,6 +49,7 @@
   <h1 class="sr">画里还有一幅画</h1>
   <p>借三种光，读懂一幅画的前世今生。</p>
   <button id="begin" data-go="study">开始探画<svg><use href="#arrow"/></svg></button>
+  <button id="tourStart"><svg><use href="#play"/></svg>声景导览 <span>60 秒</span></button>
   <small>《溪山访隐图》　·　教学模拟画作</small>
  </section>
  <section id="work" aria-label="画作工作台" hidden>
@@ -56,6 +61,8 @@
     <svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg>
     <div id="viewport">
      <canvas width="1672" height="941" id="picture" tabindex="0" aria-label="溪山访隐图，左边有孤舟，右边有亭阁，石桥在下方。滚轮缩放，方向键平移，按住空格可拖动画布。"></canvas>
+     <div id="loading" role="status" hidden><span>正在展开画卷…</span><button id="retry" hidden>重新载入</button></div>
+     <div id="scope" hidden><canvas width="512" height="512"></canvas><span></span></div>
      <div id="pins">
       <button data-spot="0" aria-label="探查江上孤舟" title="江上孤舟"></button>
       <button data-spot="1" aria-label="探查山间亭阁" title="山间亭阁"></button>
@@ -63,7 +70,24 @@
      </div>
      <div id="pointer" hidden></div>
      <div id="compare" hidden><span>修复前</span><span>当前副本</span><b>‹　›</b><input type="range" min="0" max="100" value="50" aria-label="移动修复对照分隔线"></div>
-     <aside id="clue" hidden aria-live="polite"><button class="cross" aria-label="收起线索">×</button><h3></h3><p></p><button class="jade small" id="record"></button></aside>
+     <aside id="clue" hidden aria-live="polite"><button class="cross" aria-label="收起线索">×</button><h3></h3><p></p><div class="clueActions"><button class="jade small" id="record"></button><button id="reason">对照研判</button></div></aside>
+    </div>
+   </div>
+   <div class="deck">
+    <button id="tour"><svg><use href="#play"/></svg>声景导览</button>
+    <button id="loupe" aria-pressed="false" title="移动镜头，对照原画"><svg><use href="#lens"/></svg>探照镜</button>
+    <button id="locate"><svg><use href="#lens"/></svg>定位缺损</button>
+    <button id="judge"><svg><use href="#book"/></svg><span>对照研判</span></button>
+    <span id="hint">点画中圆点，寻找孤舟旁的秘密。</span>
+    <button id="advance"></button>
+    <button id="immersive" aria-pressed="false"><svg><use href="#wide"/></svg><span>沉浸观画</span></button>
+   </div>
+   <div id="cinema" hidden>
+    <div class="track"><i></i></div>
+    <div id="caption" aria-live="polite"><h3></h3><p></p></div>
+    <div class="transport">
+     <button id="prev" aria-label="上一幕">‹</button><button id="playback">暂停</button><button id="next" aria-label="下一幕">›</button>
+     <button id="tourAudio">静音</button><button id="endTour">自由探画</button>
     </div>
    </div>
   </div>
@@ -120,12 +144,31 @@
  <p>有些材料吸收紫外光后发出可见光。观察荧光明暗和颜色的变化，可以圈出待查区域。差异可能来自原有颜料、旧补材料或污染，单凭亮斑不能判断年代或真伪。</p>
  <h3>数字修复 · 保留证据</h3>
  <p>本实验预存完整绘图作为教学参照。补色只在预设缺损内露出参照图，擦除只撤去补配。真实文物通常没有这样的参照，应区分观察、推断和补绘，保留原始记录。</p>
+ <h3>把不同光线下的画叠起来</h3>
+ <p>想象把两张透明描图纸重叠。先对齐桥拱和屋脊，再看多出来的墨线。如果整座桥也跟着偏移，就要先排查拍摄角度或尺度。把同一个点放到相同的图像坐标上，叫做配准。探照镜用的正是这种逐点对照。</p>
+ <h3>一场探查留下三种记录</h3>
+ <p>先写你看到了什么，如“亭柱右侧有亮斑”。另写一种解释，如“可能是后补”。最后写出验证的方法，如“核对旧照片与修复档案”。把三者分开，后来的人才有机会用新证据修正原来的判断。</p>
+ <button class="jade small" id="readCases">看局部对照，试作判断</button>
+ <h3>从模拟画卷走进真实研究</h3>
+ <p>下列案例来自古书画研究，和本作的《溪山访隐图》分别取材。点开题目查看研究者怎样交叉核验。</p>
+ <details><summary>红外下重现的衣袖 · 《崇庆皇太后八旬万寿图》</summary>
+  <p>一幅彩照里看不见的手和衣袖，在 1500 纳米的红外高光谱图像中显出了轮廓。这可能是画师改过人物姿态的痕迹。为什么改，仅靠影像还回答不了。</p>
+  <p class="sources"><a href="https://xinwen.bjd.com.cn/content/s68f022efe4b02424b0c19922.html" target="_blank" rel="noopener">北京日报 · 高光谱图像解读 ↗</a></p>
+ </details>
+ <details><summary>两种疏密的画绢 · 《宫女浴婴图》</summary>
+  <p>研究者在紫外荧光图上发现了一道疑似拼接的边界。他们转向显微镜，对照人物、澡盆和假山、草木处的绢，发现前两处的织纹更密。两种画绢可能来自不同时期。要判断年代，还需要其他证据。</p>
+  <p class="sources"><a href="https://img.dpm.org.cn/Uploads/file/2026/01/27/1769482521tpMxkDdeh218985.pdf#page=12" target="_blank" rel="noopener">故宫博物院院刊 · 第 265 页及图八 ↗</a></p>
+ </details>
+ <details><summary>折痕为何重现 · 《清风高节图》</summary>
+  <p>从画背透光拍摄，能看出二百多处用来加固的折条。换成从侧面打光，一处加固位置上又出现了折痕，绢丝已经断裂。两张照片合起来，才把旧加固和现有损伤联系在一起。</p>
+  <p class="sources"><a href="https://img.dpm.org.cn/Uploads/file/2026/01/27/1769482521tpMxkDdeh218985.pdf#page=9" target="_blank" rel="noopener">故宫博物院院刊 · 第 262 页图三 ↗</a></p>
+ </details>
  <h3>查阅资料</h3>
  <p class="sources"><a href="https://www.dpm.org.cn/journal/378276.html?_list=1" target="_blank" rel="noopener">故宫博物院 · 中国古代书画文物的无损科学分析及案例研究 ↗</a>
  <a href="https://www.nationalgallery.org.uk/paintings/glossary/infrared" target="_blank" rel="noopener">英国国家美术馆 · 红外反射成像 ↗</a>
  <a href="https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/condition-reporting-paintings-examination-techniques.html" target="_blank" rel="noopener">加拿大文物保护研究所 · 绘画检查技术 ↗</a>
  <a href="https://londoncharter.org/fileadmin/templates/main/docs/london_charter_2_1_en.pdf#page=8" target="_blank" rel="noopener">《伦敦宪章》 · 数字呈现的依据与记录 ↗</a></p>
- <p class="fine">鼠标滚轮或双指缩放。修复时按住空格拖动画布，触屏可用双指平移。点击“声音”开启合成环境音。外部资料需要联网。</p>
+ <p class="fine">鼠标滚轮或双指缩放。修复时按住空格拖动画布，触屏可用双指平移。点“声音”开启合成环境音。声景导览配有字幕，随时可暂停。按 F 进入或退出沉浸，按 1、2、3 切换成像，按 L 使用探照镜。外部资料需要联网。</p>
 </template>
 <div id="message" role="status"></div>
 <noscript>请在浏览器中启用 JavaScript 以开始探画。</noscript>

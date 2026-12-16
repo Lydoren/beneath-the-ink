@@ -1,6 +1,7 @@
 // 教学情境中的附加图层。三种图层共用原稿坐标，显隐与修复均不改动底图。
 window.pigments = function pigments(image) {
   const sheet = () => {
+    if (typeof document === 'undefined') return new OffscreenCanvas(1672, 941);
     const c = document.createElement('canvas');
     c.width = 1672;
     c.height = 941;

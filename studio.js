@@ -10,25 +10,80 @@ const sound=window.inkSound,tone=sound.tone;
 let plates, page='home', band='visible', tool='paint', active=-1, diameter=36;
 let zoom=1, left=0, top=0, split=.5, complete=0, noticeTimer;
 const evidence = new Set();
-const clues = [
- {name:'江上孤舟',x:382,y:665,focus:[451,636],need:'infrared',
-  visible:'画面上只有一条载着船夫的小舟。右上方的浅色水面下，会不会还有早期的线条？',
-  infrared:'右上方多出了一条空船的墨线。这里模拟了浅色覆盖层下的含碳底稿，画家在成画时可能舍去了它。',
-  uv:'船旁没有明显的荧光反差。寻找被设色覆盖的含碳线条，哪种方法更合适？'},
- {name:'山间亭阁',x:1320,y:505,focus:[1313,483],need:'uv',
-  visible:'细看亭阁右侧的朱柱。颜色相近的地方，用料也一定相同吗？',
-  infrared:'屋顶左上方有另一道檐线，提示构图可能调整过。再检查右侧朱柱表面的材料差异。',
-  uv:'右侧朱柱附近出现一块青色荧光。它提示这里的材料可能不同，旧补、颜料差异或污染都值得查证。先记录，不擦除。'},
- {name:'溪上石桥',x:886,y:742,focus:[1020,776],need:'visible',
-  visible:'沿桥向右看，青绿山石上有一道浅色裂损和三处小缺口。与预存的完整模拟图核对后，这些位置才适合数字补配。',
-  infrared:'红外图能突出一些墨线。要检查石桥右边山石的色层是否脱落，还应回到表面记录。',
-  uv:'桥拱处的细碎荧光只提示材料差异。可补配的缺损在哪里？回到日常光线下检查桥右的山石。'}
-];
+const clues=window.folio;
 const bands={
- visible:['可见光','观察画面的色彩、笔触与<br>表面痕迹。'],
- infrared:['红外','红外反射成像可显出部分被颜料覆盖的含碳线条。'],
- uv:['紫外','紫外光激发的可见荧光，有助于发现材料差异。']
+ visible:['可见光','江上几只船？点击画中金色标记，或从下方选择一处，查验它的另一面。'],
+ infrared:['红外反射','部分颜料会透过近红外光。试着找出水面上的空船与山亭上方的另一重檐。'],
+ uv:['紫外荧光','留意朱柱和桥拱上的青光。荧光差异能提示材料有别，成因还需查证。']
 };
+const total=clues.length;
+const number=n=>String(n).padStart(2,'0');
+for(const [i,item] of clues.entries()){
+ const pin=document.createElement('button'),list=document.createElement('button');
+ pin.dataset.spot=list.dataset.spot=i;
+ pin.title=item.name;
+ list.innerHTML='<em>'+number(i+1)+'</em><span>'+item.name+'</span><i></i>';
+ $('pins').append(pin);$('records').append(list);
+ for(const el of [pin,list]){
+  const pair=el===pin?list:pin;
+  for(const [ev,v] of [['pointerenter',true],['pointerleave',false],['focus',true],['blur',false]]){
+   el.addEventListener(ev,()=>pair.classList.toggle('linked',v))
+  }
+ }
+}
+const patchView=$('patchPreview').querySelector('canvas').getContext('2d');
+function depictPatch(){
+ patchView.setTransform(2.3,0,0,2.3,400-1172*2.3,131-800*2.3);
+ patchView.drawImage(artwork,0,0);
+ patchView.drawImage(remain,patch.x,patch.y)
+}
+function previews(){
+ for(const b of all('[data-band]')){
+  const c=b.querySelector('canvas').getContext('2d');
+  c.drawImage(plates[b.dataset.band],1030,550,390,262,0,0,250,168)
+ }
+ depictPatch()
+}
+function positionGuide(){
+ const g=$('scarGuide');
+ g.hidden=page!=='repair'||tool==='compare'||zoom>1.65||complete>.999;
+ if(g.hidden)return;
+ g.style.left=(1175-left)*zoom/W*100+'%';
+ g.style.top=(805-top)*zoom/H*100+'%';
+ g.style.width=zoom*12+'%'
+}
+let saveTimer,canStore=true;
+function saveMask(){
+ clearTimeout(saveTimer);
+ if(!originalAlpha)return;
+ try{
+  if(complete===0)localStorage.removeItem('ink.mask.v3');
+  else localStorage.setItem('ink.mask.v3',remain.toDataURL())
+ }catch{canStore=false}
+}
+async function restoreMask(){
+ try{
+  const url=localStorage.getItem('ink.mask.v3');
+  if(!url?.startsWith('data:image/png;base64,'))return;
+  const stored=new Image();stored.src=url;await stored.decode();
+  if(stored.naturalWidth!==patch.w||stored.naturalHeight!==patch.h)return;
+  rctx.clearRect(0,0,patch.w,patch.h);rctx.drawImage(stored,0,0);
+  progress()
+ }catch{canStore=false}
+}
+window.addEventListener('pagehide',()=>{if(saveTimer)saveMask()});
+function restart(){
+ evidence.clear();updateRecords();undoStack.length=0;resetPatch();saveMask();navigate('home')
+}
+function saveStudy(){
+ try{localStorage.setItem('ink.folio.v3',JSON.stringify([...evidence]))}catch{canStore=false}
+}
+try{
+ for(const i of JSON.parse(localStorage.getItem('ink.folio.v3')||'[]')){
+  if(Number.isInteger(i)&&clues[i])evidence.add(i)
+ }
+}catch{}
+
 function say(text) {
  clearTimeout(noticeTimer);
  $('message').textContent=text;
@@ -53,7 +108,7 @@ function fetchPainting(){
  if(window.scrollPainting)return Promise.resolve();
  return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src='assets/scroll.js?v=216';script.async=true;
+  script.src='assets/scroll.js?v=310';script.async=true;
   script.onload=()=>{script.remove();window.scrollPainting?resolve():reject()};
   script.onerror=()=>{script.remove();reject()};
   document.head.append(script)
@@ -67,7 +122,8 @@ function loadPainting(){
   scar.getContext('2d').drawImage(ready.damage,-patch.x,-patch.y);
   ready.damage.close?.();delete ready.damage;
   rctx.drawImage(scar,0,0);
-  originalAlpha=alpha();plates=ready;
+  originalAlpha=alpha();await restoreMask();plates=ready;
+  previews();
   document.documentElement.dataset.renderer=plates.backend;
   return true
  }).catch(()=>{prepared=null;return false});
@@ -108,6 +164,8 @@ function progress(){
  dirty=false;
  complete=clamp(1-alpha()/originalAlpha,0,1);
  const percent=complete>=.99999?100:Math.floor(complete*100);
+ depictPatch();positionGuide();
+ clearTimeout(saveTimer);saveTimer=setTimeout(saveMask,340);
  if(lastPercent===percent)return;lastPercent=percent;
  $('advance').textContent='完成修复 · '+percent+'%';
  $('ratio').textContent=percent+'%';$('bar').value=percent;
@@ -140,6 +198,7 @@ function paintFrame(){
  }else overlay(remain);
  if(!full)return;
  full=false;
+ positionGuide();
  const scale=Math.round(zoom*100)+'%';
  if($('scale').value!==scale)$('scale').value=scale;
  $('pins').hidden=page!=='study'||active!==-1||film>=0;
@@ -147,7 +206,8 @@ function paintFrame(){
  const cursor=page==='repair'||scopeOn?'paint':zoom>1?'pan':'zoom';
  if(view.dataset.cursor!==cursor)view.dataset.cursor=cursor;
  if(!$('pins').hidden)for(const p of $('pins').children){
-  const spot=clues[+p.dataset.spot],x=(spot.x-left)*zoom/W,y=(spot.y-top)*zoom/H;
+  const i=+p.dataset.spot,spot=clues[i];
+  const x=((i===2?1128:spot.x)-left)*zoom/W,y=((i===2?807:spot.y)-top)*zoom/H;
   p.hidden=x<0||x>1||y<0||y>1;
   p.style.left=x*100+'%';p.style.top=y*100+'%'
  }
@@ -215,9 +275,14 @@ $('loupe').onclick=()=>{
  else toggleScope(true)
 };
 function updateHint(){
- $('hint').textContent=page==='repair'?'只补有据可查的缺损，随时可撤销。':scopeOn?'移动光镜，比较镜内与镜外。':evidence.size===3?'证据已集齐，试着判断哪些痕迹可以补配。':['点画中圆点，寻找孤舟旁的秘密。','亭阁的屋檐与朱柱各藏着一处线索。','沿石桥向右找，山石上少了什么？'][clues.findIndex((_,i)=>!evidence.has(i))];
+ $('hint').textContent=scopeOn?'移动探照镜查看局部。':'点击金色标记查验画中线索。'
 }
-function closeClue(){active=-1;$('clue').hidden=true;draw()}
+function closeClue(){
+ active=-1;$('clue').hidden=true;
+ $('bandText').textContent=bands[band][1];
+ for(const b of $('records').children)b.classList.remove('current');
+ draw()
+}
 // 直接切换光源时，旧图沿金线退出，便于看清线条从哪个位置浮现。
 let curtain;
 function sweep(){
@@ -254,44 +319,68 @@ function setBand(b){
 function showClue(i,focus=true){
  if(scopeOn)toggleScope(false);
  active=i;
- if(focus)sound.scene(['boat','pavilion','bridge'][i]);
+ if(focus)sound.scene(['boat','pavilion','bridge','pavilion','bridge','study'][i]);
  const entry=clues[i],box=$('clue'),match=entry.need===band;
- box.hidden=false;box.classList.toggle('right',i===0);
- box.querySelector('h3').textContent=entry.name+' · '+bands[band][0];
+ box.hidden=false;box.classList.toggle('right',i===0||i===5);
+ box.querySelector('h3').textContent=number(i+1)+'　'+entry.name;
  box.querySelector('p').textContent=entry[band];
- $('record').textContent=!match?'切换至'+bands[entry.need][0]:evidence.has(i)?'已记录，返回全图':'记下这条线索';
- if(focus)frame(i===2?1.82:2.45,...entry.focus,i===0?.31:.68,.5,470);
- else draw()
+ $('record').textContent=!match?'切换至'+bands[entry.need][0]:evidence.has(i)?'重读研判':'对照研判 →';
+ $('reason').textContent='再看一处';
+ $('bandText').textContent=match?'对照已就绪。拖动研判图上的金线，试着给这处痕迹下个结论。':'目前是'+bands[band][0]+'。试试'+bands[entry.need][0]+'，看看这里还藏着什么。';
+ for(const el of $('records').children)el.classList.toggle('current',+el.dataset.spot===i);
+ if(focus){
+  const z=[2.62,2.65,1.95,2.55,3.5,3.65][i];
+  const mobile=!immersed&&matchMedia('(max-width:900px),(max-aspect-ratio:1/1),(max-height:520px)').matches;
+  const compact=mobile&&innerWidth>innerHeight&&innerHeight<=545;
+  frame(z,...entry.focus,mobile&&!compact?.5:i===0||i===5?.31:.68,.5,465);
+  if(mobile&&!compact)$('work').scrollIntoView({block:'start',behavior:'instant'});
+  if(compact)view.scrollIntoView({block:'center',behavior:'instant'})
+ }else draw()
 }
 function updateRecords(){
  updateHint();
- $('count').value=evidence.size+' / 3';
- document.body.classList.toggle('allFound',evidence.size===3);
+ $('count').value=evidence.size+' / '+total;
+ document.body.classList.toggle('allFound',evidence.size===total);
  for(const el of all('[data-spot]')){
-  const has=evidence.has(+el.dataset.spot);
+  const i=+el.dataset.spot,has=evidence.has(i);
   el.classList.toggle('done',has);
-  el.setAttribute('aria-label',clues[+el.dataset.spot].name+(has?'，已记录':'，待探查'))
+  el.setAttribute('aria-label',clues[i].name+(has?'，已记录':'，待探查'))
  }
+ $('judge').querySelector('span').textContent=evidence.size?'研判簿 '+evidence.size+'/'+total:'对照研判';
+ saveStudy()
+}
+function nextEntry(i){
+ for(let n=1;n<total;n++)if(!evidence.has((i+n)%total))return (i+n)%total;
+ return (i+1)%total
 }
 $('record').onclick=()=>{
  if(active<0)return;
  const need=clues[active].need;
  if(need!==band){setBand(need);tone(405);return}
- const fresh=!evidence.has(active);
- evidence.add(active);updateRecords();closeClue();homeFrame();
- if(fresh){tone(565);say(evidence.size===3?'三条线索已集齐。现在尝试修复山石。':'已记入探查记录，请继续寻找下一处线索。')}
+ review(active)
 };
+$('reason').onclick=()=>showClue(nextEntry(active));
 onClick('[data-spot]',el=>{showClue(+el.dataset.spot);tone(320)});
 onClick('[data-band]',el=>{setBand(el.dataset.band);tone(370)});
 $('clue').querySelector('.cross').onclick=()=>{closeClue();homeFrame()};
 $('more').onclick=()=>{if((goal?.z??zoom)>=5)return say('已放大至 500%');changeZoom(1.4)};
 $('less').onclick=()=>{if((goal?.z??zoom)<=1)return say('已显示完整画面');changeZoom(1/1.4)};
-$('fit').onclick=()=>{closeClue();homeFrame()};
+function fitView(){
+ closeClue();homeFrame();
+ if(!immersed){
+  const rect=view.getBoundingClientRect();
+  if(rect.top<0||rect.bottom>innerHeight)view.scrollIntoView({block:'center',behavior:'instant'})
+ }
+}
+$('fit').onclick=fitView;
 function setTool(t){
  tool=t; $('pointer').hidden=true;
  for(const b of all('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===t));
- $('instruction').innerHTML=t==='paint'?'沿石桥右侧的缺损轻涂，<br>保留画中原有的笔墨。':t==='erase'?'轻涂已补色的区域，撤去补配。原画不会被擦掉。':'左右拖动分隔线，比较原有缺损与当前副本。';
- if(t==='compare'){split=.5;$('compare').style.setProperty('--split','50%');$('compare').querySelector('input').value=50}
+ $('instruction').innerHTML=t==='paint'?'点上方局部图放大，沿裂纹与三处缺口轻涂。补色只留在缺损范围内。':t==='erase'?'轻涂已补色的区域，撤去补配。原画不会被擦掉。':'左右拖动分隔线，比较原有缺损与当前副本。';
+ if(t==='compare'){
+  split=clamp((1174-left)*zoom/W,.1,.9);
+  $('compare').style.setProperty('--split',split*100+'%');$('compare').querySelector('input').value=Math.round(split*100)
+ }
  draw()
 }
 onClick('[data-tool]',b=>setTool(b.dataset.tool));
@@ -416,10 +505,10 @@ function popup(title,text,choices=[],sub='丹青探微'){
   const b=document.createElement('button');b.className=secondary?'ghost':'jade small';b.textContent=label;
   b.onclick=()=>{modal.close();fn?.()};row.append(b)
  });
- modal.showModal();modal.scrollTop=0;return row
+ modal.showModal();body.scrollTop=0;return row
 }
 $('notes').onclick=()=>{
- body.replaceChildren($('notebook').content.cloneNode(true));modal.showModal();modal.scrollTop=0;setupCases()
+ body.replaceChildren($('notebook').content.cloneNode(true));modal.showModal();body.scrollTop=0;setupCases()
 };
 modal.querySelector('button').onclick=()=>modal.close();
 modal.onclick=e=>{
@@ -428,9 +517,9 @@ modal.onclick=e=>{
 };
 function goto(p){
  if(p===page)return;
- if(p==='repair'&&evidence.size<3){
+ if(p==='repair'&&evidence.size<total){
   const n=clues.findIndex((_,i)=>!evidence.has(i));
-  popup('先把依据找齐','还有 '+(3-evidence.size)+' 处线索待查。用画上的圆点查看「'+clues[n].name+'」，比较不同光线下的细节。',[
+  popup('先把依据找齐','还有 '+(total-evidence.size)+' 处线索待查。用画上的金色标记查看「'+clues[n].name+'」，比较不同光线下的细节。',[
    ['查看下一处',()=>{navigate('study');showClue(n)}],
    ['先体验修复',()=>navigate('repair'),true]
   ]);return
@@ -438,7 +527,8 @@ function goto(p){
  navigate(p)
 }
 function navigate(p){
- location.hash=p;renderPage(p)
+ try{history.pushState(null,'','#'+p)}catch{location.hash=p}
+ renderPage(p)
 }
 function renderPage(p){
  if(!['study','repair','home'].includes(p))p='home';
@@ -457,7 +547,7 @@ function renderPage(p){
   if(el.dataset.go===p)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current')
  }
  $('message').classList.remove('on');
- active=-1;$('clue').hidden=true;$('pointer').hidden=true;gesture=null;pointers.clear();
+ closeClue();$('pointer').hidden=true;gesture=null;pointers.clear();
  zoom=1;left=top=0;
  if(page==='study')setBand('visible');
  if(page==='repair')setTool('paint');
@@ -465,22 +555,41 @@ function renderPage(p){
  if(page!=='home')openPainting()
 }
 onClick('[data-go]',el=>goto(el.dataset.go));
-window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!==page)renderPage(location.hash.slice(1))});
+function followLink(){
+ const target=location.hash.slice(1)||'home';
+ if(target!==page)renderPage(target)
+}
+window.addEventListener('hashchange',followLink);
+window.addEventListener('popstate',followLink);
+window.addEventListener('load',()=>{
+ if(page!=='home'&&innerWidth<=900)requestAnimationFrame(()=>window.scrollTo(0,0))
+},{once:true});
 function focusPatch(){
- setTool('paint');frame(3.5,1168,802,.5,.5,440);say('只在裂纹和三个浅色缺口内轻涂。')
+ setTool('paint');
+ const data=rctx.getImageData(0,0,patch.w,patch.h).data;
+ let x=0,y=0,weight=0;
+ for(let i=3;i<data.length;i+=4){
+  const a=data[i],n=i>>2;
+  x+=n%patch.w*a;y+=Math.floor(n/patch.w)*a;weight+=a
+ }
+ const aimX=weight?patch.x+x/weight:1168,aimY=weight?patch.y+y/weight:802;
+ frame(complete>.8?5:3.5,aimX,aimY,.5,.5,445);
+ if(!immersed&&innerHeight<=545)view.scrollIntoView({block:'center',behavior:'instant'});
+ else if(!immersed&&innerWidth<=900)$('work').scrollIntoView({block:'start'});
+ if(complete>.8&&weight)say('已放大剩余缺损，沿浅色边缘检查。')
 }
 function finish(){
  if(complete<.99999){
   const choices=[['放大缺损',focusPatch],['继续手动补色',null,true]];
-  if(complete>0)choices.push(['按参照补齐剩余',()=>{
+  if(complete>.65)choices.push(['按参照补齐剩余',()=>{
    pushUndo();rctx.clearRect(0,0,patch.w,patch.h);progress();frame(1);setTool('compare');say('参照补配已完成，可拖动对比。完成后再作最后的判断。')
   },true]);
   popup('还有缺损未补配','已覆盖 '+$('ratio').value+' 的预设缺损。沿桥右山石上的浅色裂纹与三处斑点涂抹。完整模拟图是这次补配的依据。',choices,'核对修复范围');
   return
  }
- if(evidence.size<3){
+ if(evidence.size<total){
   const n=clues.findIndex((_,i)=>!evidence.has(i));
-  popup('再核对一次证据','补色已经完成。请回到画中查完三处痕迹，再决定哪些笔墨应当保留。走访画面不会丢失已补的颜色。',[
+  popup('再核对一次证据','补色已经完成。请回到画中查完六处痕迹，再决定哪些笔墨应当保留。走访画面不会丢失已补的颜色。',[
    ['查验'+clues[n].name,()=>{navigate('study');showClue(n)}],['查看对照',()=>setTool('compare'),true]
   ]);return
  }
@@ -496,39 +605,20 @@ function finish(){
 $('finish').onclick=finish;
 function summary(){
  sound.scene('complete');tone(660);
- popup('补好缺损，留下孤舟','你保留了画家最后画下的一只船，把另一只留在了探查记录里。对材料不同的朱柱不作猜测，只补配有完整图可核对的山石缺损。',[
-  ['保存修复记录',()=>{saveRecord();say('已生成修复记录图，包含光谱对照与补配范围。')}],
+ const sheet=window.paintArchive({artwork,plates,scar,remain,clues,patch});
+ const row=popup('补好缺损，留下孤舟','你保留了画家最后画下的一只船，把另一只留在了探查记录里。对材料不同的朱柱不作猜测，只补配有完整图可核对的山石缺损。',[
+  ['保存 4K 修复档案',()=>saveRecord(sheet)],
   ['查看前后对照',()=>{frame(1);setTool('compare')},true],
-  ['重新探画',()=>{evidence.clear();studied.clear();$('judge').querySelector('span').textContent='对照研判';updateRecords();undoStack.length=0;resetPatch();navigate('home')},true]
- ],'探查记录  3 / 3　·　数字副本修复完成')
+  ['重新探画',restart,true]
+ ],'探查记录  6 / 6　·　数字副本修复完成');
+ sheet.setAttribute('aria-label','数字修复档案，含六处局部与补配前后对照');
+ row.before(sheet)
 }
-function saveRecord(){
- const sheet=document.createElement('canvas');sheet.width=3840;sheet.height=2160;
- const c=sheet.getContext('2d');c.fillStyle='#f7ecd9';c.fillRect(0,0,3840,2160);
- function line(t,x,y,size,color='#2d291f'){
-  c.fillStyle=color;c.font=size+'px "STZhongsong","Songti SC",SimSun,serif';c.fillText(t,x,y)
- }
- line('画里还有一幅画',138,182,106,'#164a39');line('《溪山访隐图》   探查与数字修复记录',2485,166,60);
- c.strokeStyle='#996e37';c.lineWidth=3;c.strokeRect(110,243,3620,1680);
- const crop=(image,x,y,w,h,dx,dy,dw,dh)=>c.drawImage(image,x,y,w,h,dx,dy,dw,dh);
- const restored=Object.assign(document.createElement('canvas'),{width:W,height:H});
- const rc=restored.getContext('2d');rc.drawImage(artwork,0,0);rc.drawImage(remain,patch.x,patch.y);
- crop(restored,0,0,W,H,160,298,2380,1340);
- line('一舟入画，一舟留在底稿。',173,1755,65,'#8d361f');
- line('只补配有参照的缺损。旧补疑点和创作改动，分别留在查验记录中。',173,1850,51);
- const original=Object.assign(document.createElement('canvas'),{width:W,height:H});
- const oc=original.getContext('2d');oc.drawImage(artwork,0,0);oc.drawImage(scar,patch.x,patch.y);
- crop(plates.infrared,285,555,365,143,2630,298,1045,410);
- line('红外反射　·　水面下的第二只船',2630,782,51);
- crop(plates.uv,1150,401,453,174,2630,844,1045,401);
- line('紫外诱导荧光　·　亭柱材料差异',2630,1314,51);
- [original,restored].forEach((img,i)=>crop(img,1042,701,259,208,2630+i*532,1373,513,412));
- line('可见光　·　补配前',2630,1850,46);line('数字副本　·　补配后',3160,1850,46);
- line('丹青探微    /    教学模拟画作与成像示意    ·    AI 辅助绘制    ·    非馆藏实测数据',132,2055,46,'#625038');
+function saveRecord(sheet){
  sheet.toBlob(blob=>{
   if(!blob)return say('保存失败，请重新尝试。');
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='溪山访隐图-数字修复记录.png';
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  a.click();say('已生成修复记录图，包含六处探查结果与前后对照。');setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  })
 }
 document.addEventListener('keydown',e=>{
@@ -551,7 +641,8 @@ document.addEventListener('keydown',e=>{
    if(['1','2','3'].includes(e.key))setBand(['visible','infrared','uv'][+e.key-1])
   }
  }
- if(e.code==='Space'&&view.matches(':hover')){space=true;e.preventDefault();return} if(e.target.matches('button,input,a'))return;
+ if(e.code==='Space'&&view.matches(':hover')){space=true;e.preventDefault();return}
+ if(e.target.matches('input,a')||(e.target.matches('button')&&e.code==='Space'))return;
  if(e.code==='Space'){space=true;e.preventDefault()}
  if(e.ctrlKey&&e.key.toLowerCase()==='z'&&page==='repair'){e.preventDefault();$('undo').click()}
  if(e.key==='+'||e.key==='=')changeZoom(1.4);
@@ -687,7 +778,7 @@ function endFilm(restore){
  if(!priorImmersion&&immersed)setImmersive(false);
  if(restore){
   setBand('visible');homeFrame();sound.scene('study');
-  if(!evidence.size)$('hint').textContent='轮到你了。点江上的圆点，亲自查验底稿。'
+  if(!evidence.size)$('hint').textContent='轮到你了。点江上的金色标记，亲自查验底稿。'
  }
 }
 $('tourStart').onclick=$('tour').onclick=beginTour;
@@ -698,73 +789,274 @@ $('endTour').onclick=()=>endFilm(true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&film>=0&&!paused)pauseShot()});
 
 // 每组比较沿用画卷坐标，不借助外部图片或网络。
-const cases=[
- {title:'一处空白，能算丢失吗？',crop:[303,573,358,133],labels:['可见光','红外反射'],right:'infrared',
-  look:'左右拖动金线，盯住船夫右上方的水面。那里显出了篷顶与船舷，却没有对应的破损边缘。',
-  options:['底稿里的船是缺失的成画','可能是早期构思，先记入档案'],answer:1,
-  why:'仅凭轮廓，无法确定它曾出现在成画中。近红外光可通过某些颜料层，遇到吸收较强的含碳线条时反射变弱。覆盖层较厚或底稿材料不合适时，线条也可能看不见。'},
- {title:'一块亮斑，能断定旧补吗？',crop:[1220,442,265,132],labels:['可见光','诱导荧光'],right:'uv',
-  look:'把金线移过亭阁右边的柱脚。两根相似的朱柱，在紫外光照射下出现了不同的明暗。',
-  options:['标出位置，再查修复档案','亮斑就是旧补，可以去掉'],answer:0,
-  why:'这里观察的是材料受激发后发出的可见光。原颜料、表面附着物和后补材料都可能改变荧光。可以先比对不同时期的照片，再做显微观察。图中的青色只用于示意。'},
- {title:'山石该补到哪里？',crop:[1005,700,334,206],labels:['缺损现状','完整参照'],right:'visible',
-  look:'把金线移到右侧山石，在裂损上下找出三处细小缺口。再看周围的青绿纹理，哪里有依据动笔？',
-  options:['把色彩斑驳的山石全部重绘','只在有参照的缺损范围内补配'],answer:1,
-  why:'本例预存了一张完整教学图。缺损蒙版像一张按缺口剪好的纸，限制笔刷能改变的范围。补配只作用于数字副本，原图始终保留。真实作品缺少参照时，要明确标出推测的部分。'}
-];
-const studied=new Set();
-function review(i){
- const item=cases[i],row=popup(item.title,item.look,[],'对照研判　0'+(i+1)+' / 03　·　'+clues[i].name);
- const create=(tag,cls,text,parent=body)=>{
-  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
- };
- const stage=create('div','testStrip','');
- row.before(stage);
+const create=(tag,cls,text,parent=body)=>{
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
+};
+// 以雁翼为旋转中心，同时查看两个相距很远的局部，理解单点配准的局限。
+function alignment(stage){
+ stage.className='alignExperiment';
+ const panels=create('div','pairs','',stage);
+ const windows=[[267,229,'雁翼 · 固定点'],[894,755,'桥栏 · 核验点']].map(([x,y,text])=>{
+  const pane=create('div','','',panels);
+  const canvas=create('canvas','','',pane);canvas.width=432;canvas.height=264;
+  create('span','',text,pane);return {x,y,ctx:canvas.getContext('2d')}
+ });
+ const label=create('label','alignCtl','旋转红外图',stage);
+ const slider=create('input','','',label);
+ Object.assign(slider,{type:'range',min:'-24',max:'24',step:'1',value:'17'});
+ slider.setAttribute('aria-label','绕雁翼旋转红外影像');
+ const out=create('output','','',label);
+ const desc=create('p','','',stage);desc.setAttribute('role','status');
+ function rotate(){
+  const theta=Number(slider.value)/10;
+  out.textContent=theta.toFixed(1)+'°';
+  for(const {ctx:c,x,y} of windows){
+   c.save();c.translate(216,132);c.scale(2.45,2.45);c.translate(-x,-y);
+   c.drawImage(plates.visible,0,0);
+   c.translate(267,229);c.rotate(theta*Math.PI/180);c.translate(-267,-229);
+   c.globalAlpha=.5;c.drawImage(plates.infrared,0,0);c.restore()
+  }
+  const drift=Math.round(2*Math.hypot(894-267,755-229)*Math.abs(Math.sin(theta*Math.PI/360)));
+  stage.classList.toggle('aligned',!drift);
+  desc.textContent=drift?'桥栏错开约 '+drift+' 个原图像素。试着让两排栏杆重合。':'两处已重合。真实检测还要核对更多位置，排查镜头畸变等影响。'
+ }
+ slider.oninput=rotate;rotate()
+}
+function pairedGlow(stage){
+ stage.className='pairs';
+ for(const [n,title] of [[1,'亭阁 · 柱脚'],[4,'石桥 · 拱圈']]){
+  const pane=create('div','','',stage);
+  const canvas=create('canvas','','',pane);canvas.width=432;canvas.height=252;
+  canvas.getContext('2d').drawImage(plates.uv,...clues[n].crop,0,0,432,252);
+  create('span','',title,pane)
+ }
+}
+function compareCrop(i,item,stage,right){
  const [x,y,w,h]=item.crop;
- const cvs=create('canvas','','',stage);cvs.width=w*3;cvs.height=h*3;
- const c=cvs.getContext('2d');c.scale(3,3);
- for(const name of item.labels)create('span','',name,stage);
+ const cvs=create('canvas','','',stage);cvs.width=w*2;cvs.height=h*2;
+ const c=cvs.getContext('2d');c.scale(2,2);
+ for(const name of i===2?['缺损现状','完整参照']:['可见光',bands[right][0]])create('span','',name,stage);
  const marker=create('i','','',stage);
- const slider=create('input','','',stage);slider.type='range';slider.value=i===1?44:40;
+ const slider=create('input','','',stage);slider.type='range';slider.value=[43,45,60,43][i];
  slider.setAttribute('aria-label','移动金线对照两幅图');
- slider.oninput=()=>{
+ const compare=()=>{
   const offset=w*slider.value/100;
   marker.style.left=slider.value+'%';
   c.drawImage(plates.visible,-x,-y);
   c.drawImage(scar,patch.x-x,patch.y-y);
-  c.save();c.beginPath();c.rect(offset,0,w-offset,h);c.clip();c.drawImage(plates[item.right],-x,-y);c.restore()
+  c.save();c.beginPath();c.rect(offset,0,w-offset,h);c.clip();c.drawImage(plates[right],-x,-y);c.restore()
  };
- slider.oninput();
- const explanation=create('p','explanation','');explanation.hidden=true;
+ slider.oninput=compare;compare()
+}
+function review(i){
+ const item=clues[i],right=i===5?'infrared':item.need;
+ const guide=i===5?'试着绕雁翼旋转红外图，再观察远处的桥栏。这里人为加入了角度偏差。':i===4?'两处青光会是同一次修补留下的吗？比较它们的形状、边缘和位置。':'拖动金线，仔细看两侧相同位置的差异。';
+ const row=popup(item.question,guide,[],'对照研判　'+number(i+1)+' / 06　·　'+item.name);
+ const stage=create('div','testStrip','');
+ row.before(stage);
+ if(i===5)alignment(stage);
+ else if(i===4)pairedGlow(stage);
+ else compareCrop(i,item,stage,right);
+ row.classList.add('answers');
+ const explanation=create('div','explanation','');explanation.hidden=true;
+ explanation.setAttribute('aria-live','polite');
  const footer=create('div','choices','');
- const forward=create('button','jade small',i===2?'回到画卷':'下一组对照 →',footer);
- forward.onclick=()=>{modal.close();if(i<2)review(i+1)};
- const back=create('button','ghost',i?'上一组':'返回画卷',footer);
- back.onclick=()=>{modal.close();if(i)review(i-1)};
+ function accept(){
+  const fresh=!evidence.has(i);
+  evidence.add(i);updateRecords();
+  explanation.hidden=false;footer.hidden=false;
+  explanation.replaceChildren();
+  create('strong','', '已入册　'+item.verdict,explanation);
+  create('p','',item.why,explanation);
+  const more=create('details','','',explanation);
+  create('summary','','再做一次观察',more);create('p','',item.method,more);
+  const next=create('button','jade small',evidence.size===total?'进入数字修复 →':'下一处 · '+clues[nextEntry(i)].short,footer);
+  next.onclick=()=>{
+   modal.close();closeClue();
+   if(evidence.size===total){if(page==='repair')focusPatch();else goto('repair')}
+   else{if(page!=='study')navigate('study');setBand('visible');showClue(nextEntry(i))}
+  };
+  const back=create('button','ghost','返回画卷',footer);
+  back.onclick=()=>{modal.close();closeClue();homeFrame()};
+  const journal=create('button','ghost','研判簿',footer);
+  journal.onclick=()=>{modal.close();showJournal()};
+  for(const [j,b] of [...row.children].entries()){
+   b.disabled=true;
+   b.className=j===item.answer?'jade small':'ghost';
+  }
+  if(fresh)tone(523)
+ }
  footer.hidden=true;
  item.options.forEach((answer,j)=>{
   const b=create('button','ghost',answer,row);
   b.onclick=()=>{
-   const correct=j===item.answer;
-   for(const el of row.children)el.className='ghost';
-   b.className=correct?'jade small':'ghost miss';
-   explanation.hidden=false;explanation.textContent=(correct?'判断有据。':'再想一想。')+item.why;
-   if(correct){studied.add(i);$('judge').querySelector('span').textContent='对照研判 '+studied.size+'/3'}
-   footer.hidden=!correct;
-   tone(correct?523:247);
-   (correct?footer:explanation).scrollIntoView({block:'nearest'})
+   if(j===item.answer)accept();
+   else{
+    tone(247);b.classList.add('miss');
+    explanation.hidden=false;
+    explanation.textContent='再看一眼。'+item.why;
+   }
+   (footer.hidden?explanation:footer).scrollIntoView({block:'nearest'})
   }
  });
- modal.scrollTop=0
+ if(evidence.has(i))accept();
+ body.scrollTop=0
 }
-$('reason').onclick=()=>review(active);
-$('judge').onclick=()=>review(active>=0?active:page==='repair'?2:Math.max(0,cases.findIndex((_,i)=>!studied.has(i))));
-function setupCases(){
- $('readCases').onclick=async()=>{
-  modal.close();
-  if(page==='home')navigate('study');
-  if(await loadPainting())review(0)
+function showJournal(){
+ const row=popup('探画研判簿',canStore?'选择一处重看。浏览器会在本机保留研判记录和补色进度。':'当前浏览器限制存储，本次记录可能在关闭页面后丢失。',[],'溪山访隐图　·　已入册 '+evidence.size+' / 6');
+ row.className='journal';
+ clues.forEach((item,i)=>{
+  const b=create('button',evidence.has(i)?'saved':'','',row);
+  const c=create('canvas','','',b);c.width=250;c.height=146;
+  const [x,y,w,h]=item.crop;
+  const ink=c.getContext('2d');ink.scale(250/w,146/h);
+  ink.drawImage(plates[evidence.has(i)?item.need:'visible'],-x,-y);
+  ink.drawImage(scar,patch.x-x,patch.y-y);
+  const desc=create('span','','',b);
+  create('strong','',number(i+1)+'　'+item.name,desc);
+  create('small','',evidence.has(i)?item.verdict:item.question,desc);
+  create('em','',evidence.has(i)?'已录':'探查',b);
+  b.onclick=()=>{modal.close();if(evidence.has(i))review(i);else{if(page!=='study')navigate('study');setBand('visible');showClue(i)}}
+ })
+ if(evidence.size||complete){
+  const reset=create('button','ghost resetStudy','清空进度，重新探画');
+  reset.onclick=()=>{
+   modal.close();
+   popup('从开卷重新开始？','此浏览器保存的研判与补色进度将清空。已下载的记录图会保留。',[
+    ['保留进度',showJournal],['清空并重新开始',restart,true]
+   ])
+  }
  }
 }
+function showLab(){
+ if(modal.open)modal.close();
+ const host=popup('光是怎样看进画里的？','改变覆盖层和底稿，观察返回探测器的光如何变化。',[],'光路实验　·　剖面示意');
+ host.className='labHost';window.lightLab(host);
+ if(page==='study'&&band==='uv')host.querySelector('.labModes button:last-child').click();
+ const links=create('div','choices','');
+ const btn=create('button','jade small','回画里验证 →',links);
+ btn.onclick=()=>{
+  const n=[...host.querySelectorAll('.labModes button')].findIndex(b=>b.getAttribute('aria-pressed')==='true');
+  modal.close();if(page!=='study')navigate('study');
+  setBand('visible');showClue([2,0,1][n]??0)
+ };
+ const notes=create('button','ghost','查阅手记',links);
+ notes.onclick=()=>{modal.close();$('notes').click()}
+}
+$('lab').onclick=showLab;
+$('judge').onclick=()=>active>=0?review(active):showJournal();
+$('patchPreview').onclick=focusPatch;
+function setupCases(){
+ $('openLab').onclick=showLab;
+ $('museum').onclick=()=>{const d=body.querySelector('details');d.open=true;$('actual').scrollIntoView({block:'start'})};
+ $('readCases').onclick=$('archives').onclick=async()=>{
+  modal.close();
+  if(page==='home')navigate('study');
+  if(await loadPainting())showJournal()
+ }
+}
+// 角落的小山线与画面共用色调，手绘折线用多层细笔错落排开。
+function scenery(){
+ const lines=[[[0,54],[23,60],[54,79],[109,68],[135,76],[178,67],[246,96],[299,101],[368,108],[505,110]],[[1075,110],[1210,108],[1346,92],[1408,74],[1450,80],[1516,60],[1550,52],[1590,27],[1640,8],[1672,14]]];
+ let seed=116;
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(const points of lines){
+  for(let j=0;j<13;j++){
+   let path='';
+   for(let n=1;n<points.length;n++){
+    const [a,b]=points[n-1],[x,y]=points[n];
+    for(let xx=a;xx<x;xx+=2){
+     const t=(xx-a)/(x-a),yy=b+(y-b)*t+j*(3.6+1.6*Math.sin(xx/40))+Math.sin(xx/4+j/4)*1.4+Math.sin(xx/12)*2+rnd()*2;
+     path+=(path?'L':'M')+xx+' '+yy.toFixed(1)
+    }
+   }
+   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',path);
+   p.setAttribute('opacity',j%4===0?'.55':'.14');$('ridge').append(p)
+  }
+ }
+ for(let n=0;n<24;n++){
+  const p=create('i','','',$('fireflies'));
+  p.style.cssText='left:'+(38+rnd()*60)+'%;top:'+(45+rnd()*53)+'%;animation-delay:-'+rnd()*9+'s;animation-duration:'+(7+rnd()*9)+'s'
+ }
+}
+// 以检测视图和实际补配蒙版绘制记录，所有图像均从同一教学画卷取样。
+window.paintArchive = function paintArchive({artwork,plates,scar,remain,clues,patch}){
+ const sheet=document.createElement('canvas');
+ sheet.width=3840;sheet.height=2160;
+ const c=sheet.getContext('2d',{alpha:false});
+ const gold='#f5ca76',ivory='#f9edd4',pale='#d5d7c1',rule='#947c50';
+ const family='"Noto Serif SC","STZhongsong","Songti SC",SimSun,serif';
+ const write=(text,x,y,size,color=ivory,weight=500,align='left',max=3600)=>{
+  c.font=weight+' '+size+'px '+family;
+  c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(text,x,y,max)
+ };
+ function line(x,y,x2,y2,color=rule,width=2){
+  c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function diamond(x,y,r){
+  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=gold;c.fillRect(-r,-r,r*2,r*2);c.restore()
+ }
+ function frame(x,y,w,h){
+  c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(x-10,y-10,w+20,h+20);
+  c.strokeStyle=rule;c.lineWidth=1.8;c.strokeRect(x-18,y-18,w+36,h+36);
+  for(const dx of [1,-1])for(const dy of [1,-1]){
+   c.save();c.translate(dx===1?x-18:x+w+18,dy===1?y-18:y+h+18);
+   c.scale(dx,dy);c.fillStyle='#042326';c.fillRect(-6,-6,39,39);
+   c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(0,0,26,26);
+   c.stroke(new Path2D('M10 10H46V0M10 10V46H0'));c.restore()
+  }
+ }
+ function print(image,crop,x,y,width,height,mask=null){
+  const [u,v,w,h]=crop;
+  const scale=Math.max(width/w,height/h);
+  c.save();c.beginPath();c.rect(x,y,width,height);c.clip();
+  c.translate(x+width/2,y+height/2);c.scale(scale,scale);c.translate(-u-w/2,-v-h/2);
+  c.drawImage(image,0,0);if(mask)c.drawImage(mask,patch.x,patch.y);
+  c.restore();c.strokeStyle=rule;c.lineWidth=2;c.strokeRect(x,y,width,height)
+ }
+ const bg=c.createLinearGradient(0,0,3840,2160);
+ bg.addColorStop(0,'#0c3030');bg.addColorStop(.49,'#021c1e');bg.addColorStop(1,'#092728');
+ c.fillStyle=bg;c.fillRect(0,0,3840,2160);c.imageSmoothingQuality='high';
+ c.strokeStyle='#856f45';c.lineWidth=2;c.strokeRect(44,44,3752,2072);
+ c.save();c.translate(115,102);c.scale(2.9,2.9);c.fillStyle='#b1381f';c.fillRect(0,0,42,42);
+ c.strokeStyle='#ffeac1';c.lineWidth=1.6;c.strokeRect(4,4,34,34);
+ const seal=document.querySelector('#seal path');
+ if(seal)c.stroke(new Path2D(seal.getAttribute('d')));
+ c.restore();
+ write('画里还有一幅画',284,163,111,gold,600);
+ line(1120,116,1120,207);
+ write('《溪山访隐图》',1170,163,61);
+ write('数字修复档案',1650,163,57,pale);
+ write('探 查 记 录',2510,163,74,ivory,600);
+ write('06  /  06',3705,163,52,gold,500,'right');
+ line(116,257,3724,257);line(2440,257,2440,1980);diamond(2440,257,10);
+ print(artwork,[0,0,1672,941],135,330,2228,1254,remain);
+ frame(135,330,2228,1254);
+ const detail=[1025,701,294,199];
+ for(const [i,mask] of [scar,remain].entries()){
+  const x=122+i*446;
+  print(artwork,detail,x,1665,414,258,mask);
+  c.fillStyle='#042022e6';c.fillRect(x,1665,146,52);
+  write(i?'补配后':'补配前',x+73,1691,37,ivory,500,'center')
+ }
+ write('一舟入画，一舟留在底稿。',1065,1707,74,gold,600);
+ write('青绿山石有完整教学图可供核对，只在副本上补配',1067,1823,48,pale);
+ write('一道裂损与三处缺口。藏在水面下的墨线留作记录。',1067,1899,48,pale);
+ const notes=['空船轮廓可能是早期构思','朱柱荧光差异仍待查证','桥右山石有四处缺损','另有檐线，可能改过构图','微光不足以判断修补年代','用雁翼与远处桥栏核对配准'];
+ const names={visible:'可见光',infrared:'红外反射',uv:'紫外荧光'};
+ clues.forEach((entry,i)=>{
+  const x=2510+(i%2)*620,y=317+Math.floor(i/2)*551;
+  print(plates[entry.need],entry.crop,x,y,578,315,i===2?scar:null);
+  write('0'+(i+1),x+1,y+388,45,gold);
+  write(entry.name,x+90,y+388,53,ivory,600);
+  write(names[entry.need],x+578,y+388,39,gold,500,'right');
+  write(notes[i],x,y+468,43,pale,500,'left',578)
+ });
+ line(116,1980,3724,1980);diamond(2440,1980,10);
+ write('丹 青 探 微',119,2045,46,gold,600);
+ write('AI 辅助绘制  ·  教学模拟画作与成像示意  ·  未对真实文物进行检测',3707,2045,42,pale,500,'right');
+ return sheet
+};
+scenery();updateRecords();
 renderPage(location.hash.slice(1)||'home');
 })();

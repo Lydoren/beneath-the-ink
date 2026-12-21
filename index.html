@@ -3,16 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7ead5">
-<meta name="description" content="在青绿山水画中用可见光、红外反射与紫外诱导可见荧光寻找笔墨的前后变化，亲手完成一次有依据、可撤销的数字修复。">
+<meta name="theme-color" content="#051e1e">
+<meta name="description" content="江上只有一叶舟，画里呢？用三种成像方式查验六处痕迹，亲手完成一次有据可查的数字修复。">
 <title>画里还有一幅画 · 丹青探微</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="assets/cover.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="style.css?v=216">
-<script defer src="sound.js?v=216"></script>
-<script defer src="pigments.js?v=216"></script>
-<script defer src="optics.js?v=216"></script>
-<script defer src="studio.js?v=216"></script>
+<link rel="preload" href="assets/cover.webp?v=310" as="image" fetchpriority="high">
+<link rel="stylesheet" href="style.css?v=310">
+<script defer src="sound.js?v=310"></script>
+<script defer src="pigments.js?v=310"></script>
+<script defer src="optics.js?v=310"></script>
+<script defer src="folio.js?v=310"></script>
+<script defer src="light.js?v=310"></script>
+<script defer src="studio.js?v=310"></script>
 </head>
 <body data-page="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -36,8 +38,13 @@
   <symbol id="wide" viewBox="0 0 32 32"><path d="M3 12V3h9m8 0h9v9m0 8v9h-9m-8 0H3v-9"/></symbol>
   <symbol id="lens" viewBox="0 0 32 32"><circle cx="13" cy="13" r="10"/><path d="m20 20 9 9M7 13h12m-6-6v12"/></symbol>
   <symbol id="play" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="m13 10 9 6-9 6z" fill="currentColor"/></symbol>
+  <symbol id="phones" viewBox="0 0 30 30"><path d="M3 22v-8a12 12 0 0 1 24 0v8M3 16h5v11H5q-3 0-3-4v-4q0-3 1-3Zm24 0h-5v11h3q3 0 3-4v-4q0-3-1-3Z"/></symbol>
+  <symbol id="balance" viewBox="0 0 32 32"><path d="M16 2v26M9 29h14M3 8l13-2 13 2M6 8 1 21h10L6 8Zm20 0-5 13h10L26 8ZM1 21q5 6 10 0m10 0q5 6 10 0"/></symbol>
+  <symbol id="target" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9"/></symbol>
+  <symbol id="labIcon" viewBox="0 0 32 32"><path d="M16 3 2 26h28ZM1 12l14 5 15-5m-15 5 15 0m-15 0 15 5"/></symbol>
  </defs>
 </svg>
+<svg id="hills" aria-hidden="true" viewBox="0 0 1672 110" preserveAspectRatio="none"><g id="ridge"></g></svg>
 <div id="shell">
 <header>
  <button class="brand" data-go="home" title="回到开卷"><svg><use href="#seal"/></svg>丹青探微</button>
@@ -46,16 +53,16 @@
 </header>
 <main>
  <section id="home" aria-label="开卷">
-  <h1 class="sr">画里还有一幅画</h1>
-  <p>借三种光，读懂一幅画的前世今生。</p>
+  <div id="fireflies" aria-hidden="true"></div><h1 class="sr">画里还有一幅画</h1>
+  <p>江上只有一叶舟，画里呢？</p>
   <button id="begin" data-go="study">开始探画<svg><use href="#arrow"/></svg></button>
   <button id="tourStart"><svg><use href="#play"/></svg>声景导览 <span>60 秒</span></button>
-  <small>《溪山访隐图》　·　教学模拟画作</small>
+  <small>《溪山访隐图》　·　教学模拟</small>
  </section>
  <section id="work" aria-label="画作工作台" hidden>
   <div class="viewer">
-   <div class="toolrow"><h2>溪山访隐图</h2><span class="tag">模拟画作</span>
-    <div class="zoom"><button id="less" aria-label="缩小"><svg><use href="#zoomOut"/></svg></button><output id="scale">100%</output><button id="more" aria-label="放大"><svg><use href="#zoomIn"/></svg></button><i></i><button id="fit" aria-label="重置视图" title="重置视图"><svg><use href="#turn"/></svg></button></div>
+   <div class="toolrow"><h2>溪山访隐图</h2><span class="tag">教学模拟</span>
+    <div class="zoom"><button id="less" aria-label="缩小"><svg><use href="#zoomOut"/></svg></button><output id="scale">100%</output><button id="more" aria-label="放大"><svg><use href="#zoomIn"/></svg></button><i></i><button id="fit" aria-label="重置视图" title="重置视图"><svg><use href="#turn"/></svg><span>重置</span></button></div>
    </div>
    <div class="mount">
     <svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg>
@@ -63,22 +70,20 @@
      <canvas width="1672" height="941" id="picture" tabindex="0" aria-label="溪山访隐图，左边有孤舟，右边有亭阁，石桥在下方。滚轮缩放，方向键平移，按住空格可拖动画布。"></canvas>
      <div id="loading" role="status" hidden><span>正在展开画卷…</span><button id="retry" hidden>重新载入</button></div>
      <div id="scope" hidden><canvas width="512" height="512"></canvas><span></span></div>
-     <div id="pins">
-      <button data-spot="0" aria-label="探查江上孤舟" title="江上孤舟"></button>
-      <button data-spot="1" aria-label="探查山间亭阁" title="山间亭阁"></button>
-      <button data-spot="2" aria-label="探查溪上石桥" title="溪上石桥"></button>
-     </div>
+     <div id="pins"></div>
+     <div id="scarGuide" hidden></div>
      <div id="pointer" hidden></div>
      <div id="compare" hidden><span>修复前</span><span>当前副本</span><b>‹　›</b><input type="range" min="0" max="100" value="50" aria-label="移动修复对照分隔线"></div>
      <aside id="clue" hidden aria-live="polite"><button class="cross" aria-label="收起线索">×</button><h3></h3><p></p><div class="clueActions"><button class="jade small" id="record"></button><button id="reason">对照研判</button></div></aside>
     </div>
    </div>
    <div class="deck">
-    <button id="tour"><svg><use href="#play"/></svg>声景导览</button>
+    <button id="tour"><svg><use href="#phones"/></svg>声景导览</button>
     <button id="loupe" aria-pressed="false" title="移动镜头，对照原画"><svg><use href="#lens"/></svg>探照镜</button>
-    <button id="locate"><svg><use href="#lens"/></svg>定位缺损</button>
-    <button id="judge"><svg><use href="#book"/></svg><span>对照研判</span></button>
-    <span id="hint">点画中圆点，寻找孤舟旁的秘密。</span>
+    <button id="locate"><svg><use href="#target"/></svg>定位缺损</button>
+    <button id="judge"><svg><use href="#balance"/></svg><span>对照研判</span></button>
+    <button id="lab"><svg><use href="#labIcon"/></svg>光路实验</button>
+    <span id="hint">点画中金色标记，寻找孤舟旁的秘密。</span>
     <button id="advance"></button>
     <button id="immersive" aria-pressed="false"><svg><use href="#wide"/></svg><span>沉浸观画</span></button>
    </div>
@@ -93,31 +98,28 @@
   </div>
   <aside id="panel">
    <section id="study" aria-label="光谱探画">
-    <div class="chapter">第一章</div><h2>光谱探画</h2>
-    <h3>切换光源</h3>
+    <div class="chapter"><span>第一章</span></div><h2>光谱探画<svg><use href="#seal"/></svg></h2>
+
     <div class="tabs" aria-label="光谱成像方式" role="group">
-     <button data-band="visible" aria-pressed="true"><svg><use href="#sun"/></svg>可见光</button>
-     <button data-band="infrared" aria-pressed="false"><svg><use href="#ir"/></svg>红外</button>
-     <button data-band="uv" aria-pressed="false"><svg><use href="#uv"/></svg>紫外</button>
+     <button data-band="visible" aria-pressed="true"><canvas width="250" height="168" aria-hidden="true"></canvas><span>可见光</span></button>
+     <button data-band="infrared" aria-pressed="false"><canvas width="250" height="168" aria-hidden="true"></canvas><span>红外反射</span></button>
+     <button data-band="uv" aria-pressed="false"><canvas width="250" height="168" aria-hidden="true"></canvas><span>紫外荧光</span></button>
     </div>
     <p id="bandText">观察画面的色彩、笔触与<br>表面痕迹。</p>
-    <h3 class="divide">探查记录 <output id="count">0 / 3</output></h3>
-    <div id="records">
-     <button data-spot="0"><i></i>江上孤舟</button>
-     <button data-spot="1"><i></i>山间亭阁</button>
-     <button data-spot="2"><i></i>溪上石桥</button>
-    </div>
+    <h3 class="divide">探查记录 <output id="count">0 / 6</output></h3>
+    <div id="records"></div>
     <button class="jade next" id="proceed" data-go="repair">进入数字修复<svg><use href="#arrow"/></svg></button>
    </section>
    <section id="repair" aria-label="数字修复" hidden>
-    <div class="chapter">第二章</div><h2>数字修复</h2>
-    <h3>修复工具</h3>
+    <div class="chapter"><span>第二章</span></div><h2>数字修复<svg><use href="#seal"/></svg></h2>
+
     <div class="tabs" aria-label="选择修复工具" role="group">
      <button data-tool="paint" aria-pressed="true"><svg><use href="#brush"/></svg>补色</button>
      <button data-tool="erase" aria-pressed="false"><svg><use href="#rubber"/></svg>擦除</button>
      <button data-tool="compare" aria-pressed="false"><svg><use href="#split"/></svg>对照</button>
     </div>
     <label class="slider">笔刷大小<input id="diameter" type="range" min="8" max="90" value="36"><output for="diameter">36 px</output></label>
+    <button id="patchPreview" title="放大缺损区域"><canvas width="800" height="262" aria-label="山石缺损实时局部图"></canvas><span>放大缺损　＋</span></button>
     <h3 class="divide">修复进度 <output id="ratio">0%</output></h3>
     <progress value="0" max="100" id="bar" aria-label="修复进度"></progress>
     <p id="instruction">沿石桥右侧的缺损轻涂，<br>保留画中原有的笔墨。</p>
@@ -129,15 +131,16 @@
 </main>
 </div>
 <dialog id="modal" aria-labelledby="modalTitle">
- <button class="cross" aria-label="关闭">×</button>
+ <button class="cross" autofocus aria-label="关闭">×</button>
  <div id="modalBody"></div>
 </dialog>
 <template id="notebook">
  <div class="chapter">丹青探微 · 成像原理</div>
  <h2 id="modalTitle">科学手记</h2>
+ <div class="noteNav"><button class="jade small" id="openLab">光路实验</button><button class="ghost" id="archives">我的探查记录</button><button id="museum" class="ghost">馆藏案例</button></div>
  <p>《溪山访隐图》是为本实验创作的模拟画作。封面和山水图由 AI 辅助生成，底稿、荧光与缺损为教学设计。真实检测须用专门仪器，不能从一张彩色照片推算出这些信息。</p>
  <h3>可见光 · 先留下表面记录</h3>
- <p>记录颜料、笔触、裂纹和缺口，作为不同成像方式的共同参照。用画面上的圆点探查，点击记录栏可放大对应局部。</p>
+ <p>记录颜料、笔触、裂纹和缺口，作为不同成像方式的共同参照。画上的金色标记和右侧记录都可以放大局部。</p>
  <h3>红外反射 · 观察被覆盖的线条</h3>
  <p>近红外光能透过部分颜料层。含碳底稿吸收较多近红外光，在较亮的底层衬托下可能呈现暗线。能否看清取决于材料、厚度和波段。没看到线条，也不能排除底稿的存在。</p>
  <h3>紫外诱导可见荧光 · 追踪材料差异</h3>
@@ -149,7 +152,7 @@
  <h3>一场探查留下三种记录</h3>
  <p>先写你看到了什么，如“亭柱右侧有亮斑”。另写一种解释，如“可能是后补”。最后写出验证的方法，如“核对旧照片与修复档案”。把三者分开，后来的人才有机会用新证据修正原来的判断。</p>
  <button class="jade small" id="readCases">看局部对照，试作判断</button>
- <h3>从模拟画卷走进真实研究</h3>
+ <h3 id="actual">从模拟画卷走进真实研究</h3>
  <p>下列案例来自古书画研究，和本作的《溪山访隐图》分别取材。点开题目查看研究者怎样交叉核验。</p>
  <details><summary>红外下重现的衣袖 · 《崇庆皇太后八旬万寿图》</summary>
   <p>一幅彩照里看不见的手和衣袖，在 1500 纳米的红外高光谱图像中显出了轮廓。这可能是画师改过人物姿态的痕迹。为什么改，仅靠影像还回答不了。</p>
@@ -167,6 +170,7 @@
  <p class="sources"><a href="https://www.dpm.org.cn/journal/378276.html?_list=1" target="_blank" rel="noopener">故宫博物院 · 中国古代书画文物的无损科学分析及案例研究 ↗</a>
  <a href="https://www.nationalgallery.org.uk/paintings/glossary/infrared" target="_blank" rel="noopener">英国国家美术馆 · 红外反射成像 ↗</a>
  <a href="https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/condition-reporting-paintings-examination-techniques.html" target="_blank" rel="noopener">加拿大文物保护研究所 · 绘画检查技术 ↗</a>
+ <a href="https://www.nationalgallery.org.uk/research/research-partnerships/multimodal-analytical-imaging-of-old-master-paintings-addressing-the-challenges-of-registration-mosaic-construction-and-image-resolution" target="_blank" rel="noopener">英国国家美术馆 · 影像配准与拼接 ↗</a>
  <a href="https://londoncharter.org/fileadmin/templates/main/docs/london_charter_2_1_en.pdf#page=8" target="_blank" rel="noopener">《伦敦宪章》 · 数字呈现的依据与记录 ↗</a></p>
  <p class="fine">鼠标滚轮或双指缩放。修复时按住空格拖动画布，触屏可用双指平移。点“声音”开启合成环境音。声景导览配有字幕，随时可暂停。按 F 进入或退出沉浸，按 1、2、3 切换成像，按 L 使用探照镜。外部资料需要联网。</p>
 </template>

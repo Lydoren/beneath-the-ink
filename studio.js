@@ -557,6 +557,8 @@ function renderPage(p){
 onClick('[data-go]',el=>goto(el.dataset.go));
 function followLink(){
  const target=location.hash.slice(1)||'home';
+ if(target==='story')return story.open();
+ story.close(false);
  if(target!==page)renderPage(target)
 }
 window.addEventListener('hashchange',followLink);
@@ -622,7 +624,7 @@ function saveRecord(sheet){
  })
 }
 document.addEventListener('keydown',e=>{
- if(modal.open)return;
+ if(modal.open||!$('tale').hidden)return;
  if(film>=0){
   if(e.key==='Escape')endFilm(true);
   else if(e.key==='ArrowRight')cue(film+1);
@@ -1058,5 +1060,11 @@ window.paintArchive = function paintArchive({artwork,plates,scar,remain,clues,pa
  return sheet
 };
 scenery();updateRecords();
+const story=window.bindStory({
+ prepare:async()=>await loadPainting()?{artwork,plates,scar,patch}:null,
+ before:()=>{if(film>=0||tourPending)endFilm(false);stopGlide();if(sounding())toggleAudio()},
+ visit:()=>navigate('study'), backTo:()=>page
+});
 renderPage(location.hash.slice(1)||'home');
+if(location.hash==='#story')story.open();
 })();

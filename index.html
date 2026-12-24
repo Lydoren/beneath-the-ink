@@ -8,13 +8,18 @@
 <title>画里还有一幅画 · 丹青探微</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="assets/cover.webp?v=310" as="image" fetchpriority="high">
-<link rel="stylesheet" href="style.css?v=310">
+<link rel="stylesheet" href="style.css?v=420">
+<link rel="stylesheet" href="story.css?v=420">
 <script defer src="sound.js?v=310"></script>
 <script defer src="pigments.js?v=310"></script>
 <script defer src="optics.js?v=310"></script>
 <script defer src="folio.js?v=310"></script>
 <script defer src="light.js?v=310"></script>
-<script defer src="studio.js?v=310"></script>
+<script defer src="register.js?v=420"></script>
+<script defer src="color.js?v=420"></script>
+<script defer src="print.js?v=420"></script>
+<script defer src="story.js?v=420"></script>
+<script defer src="studio.js?v=420"></script>
 </head>
 <body data-page="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -55,13 +60,14 @@
  <section id="home" aria-label="开卷">
   <div id="fireflies" aria-hidden="true"></div><h1 class="sr">画里还有一幅画</h1>
   <p>江上只有一叶舟，画里呢？</p>
-  <button id="begin" data-go="study">开始探画<svg><use href="#arrow"/></svg></button>
+  <button id="storyStart"><span>进入故事</span><svg><use href="#arrow"/></svg></button>
+  <button id="begin" data-go="study"><svg><use href="#lens"/></svg>自由探画</button>
   <button id="tourStart"><svg><use href="#play"/></svg>声景导览 <span>60 秒</span></button>
   <small>《溪山访隐图》　·　教学模拟</small>
  </section>
  <section id="work" aria-label="画作工作台" hidden>
   <div class="viewer">
-   <div class="toolrow"><h2>溪山访隐图</h2><span class="tag">教学模拟</span>
+   <div class="toolrow"><h2>溪山访隐图</h2><span class="tag">教学模拟</span><button id="workStory"><svg><use href="#book"/></svg><span>进入故事</span></button>
     <div class="zoom"><button id="less" aria-label="缩小"><svg><use href="#zoomOut"/></svg></button><output id="scale">100%</output><button id="more" aria-label="放大"><svg><use href="#zoomIn"/></svg></button><i></i><button id="fit" aria-label="重置视图" title="重置视图"><svg><use href="#turn"/></svg><span>重置</span></button></div>
    </div>
    <div class="mount">
@@ -175,6 +181,20 @@
  <p class="fine">鼠标滚轮或双指缩放。修复时按住空格拖动画布，触屏可用双指平移。点“声音”开启合成环境音。声景导览配有字幕，随时可暂停。按 F 进入或退出沉浸，按 1、2、3 切换成像，按 L 使用探照镜。外部资料需要联网。</p>
 </template>
 <div id="message" role="status"></div>
+<section id="tale" aria-label="夜间委托 · 多出来的船" hidden>
+ <div id="nightArt" aria-hidden="true"></div>
+ <div id="caseBar">
+  <button id="endStory"><svg viewBox="0 0 24 24"><path d="M16 3 7 12l9 9"/></svg>退出故事</button>
+  <div id="chapters" aria-label="故事进度"></div>
+  <div class="caseTools">
+   <button id="caseFile"><svg><use href="#book"/></svg>卷宗</button>
+   <button id="caseSound" title="江上声景" aria-label="江上声景" aria-pressed="false"><svg><use href="#audio"/></svg></button>
+   <button id="caseFull" title="全屏" aria-label="全屏"><svg viewBox="0 0 26 26"><path d="M3 10V3h7m6 0h7v7m0 6v7h-7m-6 0H3v-7"/></svg></button>
+  </div>
+ </div>
+ <div id="stage" tabindex="-1"></div>
+ <aside id="ledger" hidden aria-label="委托卷宗" role="dialog" aria-modal="true"></aside>
+</section>
 <noscript>请在浏览器中启用 JavaScript 以开始探画。</noscript>
 </body>
 </html>

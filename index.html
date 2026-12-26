@@ -7,23 +7,32 @@
 <meta name="description" content="江上只有一叶舟，画里呢？用三种成像方式查验六处痕迹，亲手完成一次有据可查的数字修复。">
 <title>画里还有一幅画 · 丹青探微</title>
 <link rel="icon" href="data:,">
-<link rel="preload" href="assets/cover.webp?v=310" as="image" fetchpriority="high">
-<link rel="stylesheet" href="style.css?v=510">
-<link rel="stylesheet" href="story.css?v=510">
-<link rel="stylesheet" href="workshop.css?v=510">
+<script>
+if(location.protocol.startsWith('http')){
+ const inRoom=location.hash==='#story';
+ if(inRoom)document.documentElement.classList.add('openingRoom');
+ const first=document.createElement('link');
+ first.rel='preload';first.as='image';first.fetchPriority='high';
+ first.href=inRoom?'assets/workshop.webp':'assets/cover.webp?v=310';
+ document.head.append(first)
+}
+</script>
+<link rel="stylesheet" href="style.css?v=511">
+<link rel="stylesheet" href="story.css?v=511">
+<link rel="stylesheet" href="workshop.css?v=511">
 <script defer src="sound.js?v=310"></script>
 <script defer src="pigments.js?v=310"></script>
 <script defer src="optics.js?v=310"></script>
 <script defer src="folio.js?v=310"></script>
 <script defer src="light.js?v=310"></script>
-<script defer src="register.js?v=510"></script>
-<script defer src="color.js?v=510"></script>
-<script defer src="print.js?v=510"></script>
-<script defer src="dark.js?v=510"></script>
-<script defer src="fragments.js?v=510"></script>
-<script defer src="workshop.js?v=510"></script>
-<script defer src="story.js?v=510"></script>
-<script defer src="studio.js?v=510"></script>
+<script defer src="register.js?v=511"></script>
+<script defer src="color.js?v=511"></script>
+<script defer src="print.js?v=511"></script>
+<script defer src="dark.js?v=511"></script>
+<script defer src="fragments.js?v=511"></script>
+<script defer src="workshop.js?v=511"></script>
+<script defer src="story.js?v=511"></script>
+<script defer src="studio.js?v=511"></script>
 </head>
 <body data-page="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">

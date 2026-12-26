@@ -67,7 +67,7 @@ window.bindNight=function({get,save,open,go,prepare,media,gold,stamp}){
   const elapsed=time();
   $('shiftTime').textContent=elapsed;
   stage.innerHTML=`<div class="roomTrack"><div class="roomView">
-    <img class="roomArt" draggable="false" src="${media(morning?'sunrise':'workshop')}" alt="窗边修复台，左侧有电话和信封，中间是画卷、放大镜和笔，右边是抽屉和底片。">
+    <img class="roomArt" fetchpriority="high" draggable="false" src="${media(morning?'sunrise':'workshop')}" alt="窗边修复台，左侧有电话和信封，中间是画卷、放大镜和笔，右边是抽屉和底片。">
     <div class="rain" aria-hidden="true"></div><div class="lampGlow"></div>
     ${spots.map(([id,x,y,w,h])=>`<button style="--x:${x}%;--y:${y}%;--w:${w}%;--h:${h}%" class="item ${focus===id?'current':''} ${['letter','film'].includes(id)&&s.max<2?'glint':''}" data-take="${id}" aria-label="${focus===id?action:labels[id]}"><span>${focus===id?action:labels[id]}</span><i></i></button>`).join('')}
    </div></div>
@@ -80,6 +80,10 @@ window.bindNight=function({get,save,open,go,prepare,media,gold,stamp}){
   const panTo=()=>{if(!rail.isConnected)return;const el=map.querySelector('.current');rail.scrollLeft=el.offsetLeft+el.offsetWidth/2-rail.clientWidth/2};
   const resize=new ResizeObserver(panTo);resize.observe(map);panTo();
   map.dataset.morning=String(morning);
+  if(!morning&&!window.caseMedia){
+   if(!pic.complete)map.classList.add('sketch');
+   pic.addEventListener('load',()=>map.classList.remove('sketch'),{once:true})
+  }
   if(!d.called){const next=new Image();next.fetchPriority='low';next.src=media('lin')}
   map.onpointermove=()=>{map.classList.add('hoverable');map.onpointermove=null};
   pic.onerror=()=>{$('roomLine').textContent='场景载入中断。点击提示，仍能从物件列表继续。';show(true)};
@@ -328,7 +332,7 @@ window.bindNight=function({get,save,open,go,prepare,media,gold,stamp}){
   if(k==='phone'){phone();return}
   if(k==='jade'){jade();return}
   stage.innerHTML='<div class="waitCase" role="status">正在取出档案…</div>';
-  const ref=await prepare();if(now!==turn)return;
+  const ref=k==='drawer'?{}:await prepare();if(now!==turn)return;
   if(!ref){
    stage.innerHTML=gold('档案未载入，重试','tryCase');$('tryCase').onclick=()=>open(k);return
   }

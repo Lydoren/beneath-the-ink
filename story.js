@@ -63,6 +63,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
  }
  function close(replace=true){
   if(!active)return;
+  document.documentElement.classList.remove('openingRoom');
   active=false;++seq;shift.leave();shift.hush();disposing?.();disposing=null;
   if(document.fullscreenElement===tale)document.exitFullscreen().catch(()=>{});
   volume(false);hideFile();tale.hidden=true;stage.replaceChildren();back.replaceChildren();back.dataset.art='';

@@ -21,13 +21,13 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
  }catch{}
  const save=()=>{
   try{localStorage.setItem(storage,JSON.stringify(state))}catch{}
-  for(const b of [$('workStory'),$('storyStart')])b.querySelector('span').textContent=state.at===13?'回看故事':state.at?'继续故事':'进入故事'
+  for(const b of [$('workStory'),$('storyStart')])b.querySelector('span').textContent=state.at===13?'回看故事':state.at||state.shift?.called?'继续夜班':'夜班探案'
  };
  const chapter=n=>book.filter(([i])=>i<=n).length-1;
  const bg=n=>names[n>=12?5:chapter(n)];
  function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
  function art(n){
-  const name=bg(n);if(back.dataset.art===name)return;
+  const name=typeof n==='string'?n:bg(n);if(back.dataset.art===name)return;
   back.dataset.art=name;
   const pic=new Image();pic.alt='';pic.decoding='async';pic.src=media(name);
   pic.onload=()=>{
@@ -41,7 +41,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
  function volume(on){
   $('caseSound').setAttribute('aria-pressed',String(on));
   $('caseSound').title=on?'关闭江上声景':'开启江上声景';
-  if(!on){audio.pause();return}
+  if(!on){audio.pause();shift.hush();return}
   if(!audio.hasAttribute('src')){audio.src=media('night');audio.loop=true;audio.volume=.8}
   audio.play().catch(()=>{if(audio.paused)$('caseSound').setAttribute('aria-pressed','false')})
  }
@@ -59,11 +59,11 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
   active=true;before();prior=document.activeElement;
   tale.hidden=false;$('shell').inert=true;document.body.classList.add('reading');
   if(location.hash!=='#story'){try{history.pushState(null,'','#story')}catch{}}
-  volume(!state.muted);go(state.at)
+  volume(!state.muted);if(!state.shift||state.where)enter(state.where||'room');else go(state.at)
  }
  function close(replace=true){
   if(!active)return;
-  active=false;++seq;disposing?.();disposing=null;
+  active=false;++seq;shift.leave();shift.hush();disposing?.();disposing=null;
   if(document.fullscreenElement===tale)document.exitFullscreen().catch(()=>{});
   volume(false);hideFile();tale.hidden=true;stage.replaceChildren();back.replaceChildren();back.dataset.art='';
   $('shell').inert=false;document.body.classList.remove('reading');
@@ -73,21 +73,32 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
  $('endStory').onclick=()=>close();
  for(const b of [$('storyStart'),$('workStory')]){
   b.onclick=open;
-  b.addEventListener('pointerenter',()=>prefetch(names.indexOf(bg(state.at))),{once:true})
+  b.addEventListener('pointerenter',()=>{if(!state.shift||state.where){const img=new Image();img.src=media(state.max>=9?'sunrise':'workshop')}else prefetch(names.indexOf(bg(state.at)))},{once:true})
  }
  document.addEventListener('keydown',e=>{
-  if(!active)return;
+  if(!active||tale.querySelector('dialog[open]'))return;
   if(!file.hidden&&e.key==='Tab'){
    const btns=[...file.querySelectorAll('button:not(:disabled)')];
    if(e.shiftKey&&document.activeElement===btns[0]){e.preventDefault();btns.at(-1).focus()}
    if(!e.shiftKey&&document.activeElement===btns.at(-1)){e.preventDefault();btns[0].focus()}
   }
-  if(e.key==='Escape'){if(file.hidden)close();else hideFile()}
+  if(e.key==='Escape'){if(!file.hidden)hideFile();else if(state.where&&state.where!=='room')enter('room');else close()}
   if(e.key==='Enter'&&document.activeElement===stage)stage.querySelector('.continue')?.click()
  });
  const stamp=(label)=>'<div class="actMark">'+label+'</div>';
  const gold=(t,id='continue')=>'<button class="caseGold '+id+'" id="'+id+'">'+t+'<svg><use href="#arrow"/></svg></button>';
  const once=(id,action)=>{$(id).onclick=action};
+ const shift=window.bindNight({get:()=>state,save,open:enter,go,prepare,media,gold,stamp});
+ function enter(k='room'){
+  if(!active)return;
+  hideFile();++seq;disposing?.();disposing=null;shift.leave();
+  state.where=k;save();
+  tale.dataset.step='case';tale.classList.toggle('atDesk',!['room','phone'].includes(k));
+  if(k!=='room')art(k==='phone'?'lin':k==='wall'?'dawn':state.max>=9?'sunrise':'workshop');
+  stage.replaceChildren();stage.scrollTop=0;stage.focus({preventScroll:true});
+  shift.render(k)
+ }
+ $('toRoom').onclick=()=>enter();
  const sceneText=[
   [0,'序章 · 闭馆之后','多出来的船','明早九点，新展就要开幕。<br>可刚送来的红外图里，江上多了一只船。<br>展签已经印了两只，我们该信哪一张？','拆开委托函'],
   [2,'第一章 · 子夜的江面','桨声从哪来','你俯身贴近画绢，远处传来一声桨响。<br>船夫正向岸边撑去，身后只剩几道水纹。<br>沈青递来红外镜。“看看船夫的右上方。”','提灯寻舟'],
@@ -115,7 +126,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
    </article>
    <p class="promptLine">搭档沈青递来铅笔。“先写下猜想，天亮时再看。”</p>
    <div class="answers"><button id="lost">也许，第二只船损毁了</button><button id="draft">也许，它只是一份底稿</button></div>`,'narrow');
-  for(const [i,id] of ['lost','draft'].entries())once(id,()=>{state.guess=i;go(2)})
+  for(const [i,id] of ['lost','draft'].entries())once(id,()=>{state.guess=i;shift.sfx('paper');shift.saveStep(2)})
  }
  function verdict(){
   desk('凌晨三时 · 现场记录','亮起来的地方，能动吗？',`
@@ -129,7 +140,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
    for(const b of stage.querySelectorAll('.answers button'))b.setAttribute('aria-pressed',String(b.id===id));
    $('result').innerHTML=(keep?'你留下了两张标记图。':'沈青拦住了你。“先别动。你能从光里读出修补的年份吗？”')+
    '紫外光能激发某些材料发出可见光。原有颜料、表面附着物和补绘都可能造成差异。青色只表示模拟信号，不能据此断代，更不能断定空船被盖住。'+(keep?gold('封存记录'):'');
-   if(keep)once('continue',()=>go(9));
+   if(keep)once('continue',()=>shift.saveStep(9));
    $('result').scrollIntoView({block:'nearest'})
   })
  }
@@ -274,7 +285,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
    $('fixed').textContent='补配进度　'+(done?100:Math.floor((1-amount)*100))+'%';
    $('fill').hidden=done;$('toNext').innerHTML=done?gold('去审展签'):'';
    $('patchText').textContent=done?'裂口已合。笔刷只让完整参照在缺损范围内显现，旁边的树与水纹都没有改动。':'拖动笔刷，补回裂口和三个小缺口。未破损区域有蒙版保护，你可以放心落笔。';
-   if(done)once('continue',()=>go(12));paint()
+   if(done)once('continue',()=>shift.saveStep(12));paint()
   }
   function stroke(e){
    const b=c.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*388+978-patch.x,y=(e.clientY-b.top)/b.height*224+692-patch.y;
@@ -314,7 +325,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
     for(const el of b.parentElement.children)el.setAttribute('aria-pressed',String(el===b));
     $('result').innerHTML=key==='repaint'?'“再看，江面水纹连着，没有船形的缺损。把线稿描回来，会让孩子以为这只船画完过。”<br>林禾收回了这份校样。请选择一种能分清观察和推测的展法。':
      (key==='single'?'“让观众先看画，再读到它曾有另一种可能。”':'“把两种光下的同一片水并排放，孩子就能自己发现那只空船。”')+gold('签发这份展签');
-    if(key!=='repaint')once('continue',()=>{state.verdict=key;go(13)});
+    if(key!=='repaint')once('continue',()=>{if(state.verdict!==key)delete shift.log().child;state.verdict=key;shift.sfx('stamp');go(13)});
     $('result').scrollIntoView({block:'nearest'})
    }
   }
@@ -322,16 +333,16 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
  function morning(){
   const dual=state.verdict==='dual';
   stage.innerHTML=`<div class="storyCopy finale">${stamp('尾声 · 九时开馆')}<h2>${dual?'两次落笔':'一舟入画'}</h2>
-   <p>${dual?'一个孩子把手指从彩色图移到红外图。<br>“看，这条船上还没人呢！”':'一个孩子读完展签，踮起脚问你。<br>“那，另一只船去哪儿了？”'}<br>你说，“它也许从没驶出过画师的草稿。”</p>
+   <p>${dual?'林禾的女儿把手指从彩色图移到红外图。<br>“看，这条船上还没人呢！”':'林禾的女儿读完展签，踮起脚问你。<br>“那，另一只船去哪儿了？”'}<br>你说，“它也许从没驶出过画师的草稿。”</p>
    <div class="recall">${state.guess===0?'昨夜你猜船已损毁。今天，你把没有缺口的江面留了下来。':'昨夜你猜它是底稿。今天，你把推测写进注释，给未来的证据留下余地。'}</div>
-   ${gold('收藏我的展签','caseDownload')}
-   <div class="after"><button id="freely">自由探画 · 六处线索</button><button id="reopen">换一种展法</button></div>
+   ${gold('看我的展墙','showWall')}
+   <div class="after"><button id="caseDownload">保存展签</button><button id="kidsAlbum">画中寻宝</button><button id="freely">自由探画</button><button id="reopen">更换展法</button></div>
    <output id="downloadState" aria-live="polite"></output></div><small class="fiction">虚构故事　·　艺术演绎</small>`;
   once('caseDownload',()=>{
    const btn=$('caseDownload'),out=$('downloadState');btn.disabled=true;out.textContent='正在排印展签…';
    requestAnimationFrame(()=>{
     try{
-     const sheet=window.exhibitPrint({...ref,ending:state.verdict,guess:state.guess});
+     const sheet=window.exhibitPrint({...ref,ending:state.verdict,guess:state.guess,signature:shift.log().signature});
      sheet.toBlob(blob=>{
       btn.disabled=false;
       if(!blob){out.textContent='未能生成，请重试';return}
@@ -341,7 +352,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
     }catch{btn.disabled=false;out.textContent='未能排印，请重试'}
    })
   });
-  once('freely',()=>{close();visit()});once('reopen',()=>go(12))
+  once('showWall',()=>enter('wall'));once('kidsAlbum',()=>enter('lens'));once('freely',()=>{close();visit()});once('reopen',()=>go(12))
  }
  function hideFile(){
   if(file.hidden)return;
@@ -360,8 +371,15 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
    [12,'数字补配','只在副本的缺损蒙版内显现参照图。保留原始记录，修补才有据可查。'],
    [13,'签发展签',state.verdict==='dual'?'《两次落笔》 · 双图对读':'《一舟入画》 · 原貌附注']
   ].filter(([i])=>i<=max);
+  const d=shift.log();
+  if(d.called)notes.push([0,'展陈组来电',d.memory?'林禾小时候听父亲说过，要等另一只船。口述只是一条线索。':'林禾照着黑白图写了展签。']);
+  if(!d.photos&&d.photoCheckpoint)notes.push([0,'暗房',d.photoCheckpoint+' / 3 张旧照已印好。回到暗房可继续。']);
+  if(d.note)notes.push([0,'旧手稿','完整记录写着“舟形墨线，红外可见。是否设色，待考。”']);
+  if(d.photos)notes.push([0,'三张旧照','当时拍下的江面只有一只船。旧照无法证明更早的情况。']);
+  if(d.found.length)notes.push([0,'寻景相机',d.found.length+' / 4 张画中明信片。']);
   file.innerHTML=`<div class="caseSheet"><button id="dismiss" aria-label="合上卷宗">×</button>${stamp('夜间委托')}<h2>我的卷宗</h2>
-  <p>故事进度　${state.at+1} / ${entries.length}　·　可回到已解锁的段落</p>
+  <div class="labActions"><button id="journalRoom">回到修复室</button><button id="journalProof">证据核对　${d.answers.length}/5</button></div>
+  <p>画卷章节　${max+1} / ${entries.length}　·　已解锁段落可回看</p>
   <div class="indexList">${entries.map(([i,t])=>'<button '+(i>max?'disabled':'')+' data-go-case="'+i+'" aria-current="'+(i===state.at?'step':'false')+'">'+String(i+1).padStart(2,'0')+'　'+t+'</button>').join('')}</div>
   <h3>随手记　·　${notes.length} 则</h3>
   ${notes.length?notes.map(([,k,t])=>'<p><strong>'+k+'</strong>　'+t+'</p>').join(''):'<p>接下委托，你的猜想和发现就会记在这里。</p>'}
@@ -369,17 +387,20 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
   <div class="labActions"><button id="resetStory">从头再来</button><button id="lastStory">${max>state.at?'回到最新进度':'合上卷宗'}</button></div></div>`;
   file.scrollTop=0;
   for(const b of file.querySelectorAll('[data-go-case]'))b.onclick=()=>go(+b.dataset.goCase);
+  once('journalRoom',()=>enter());once('journalProof',()=>enter('review'));
   once('dismiss',hideFile);
   once('lastStory',()=>max>state.at?go(max):hideFile());
   once('resetStory',()=>{
    if($('resetStory').textContent!=='确认清空故事进度'){$('resetStory').textContent='确认清空故事进度';return}
-   state={...fresh(),muted:state.muted};go(0)
+   state={...fresh(),muted:state.muted};enter()
   });
   $('dismiss').focus()
  }
  file.onclick=e=>{if(e.target===file)hideFile()};once('caseFile',showFile);
  async function go(n){
   if(!active)return;
+  if(n>=12&&!shift.log().approved){enter('review');return}
+  state.where='';shift.leave();
   hideFile();const current=++seq;disposing?.();disposing=null;
   state.at=n;state.max=Math.max(state.max,n);save();
   tale.dataset.step=n;art(n);
@@ -399,7 +420,7 @@ window.bindStory = ({prepare,before,visit,backTo})=>{
   if(n===3||n===7)scan(n===7);
   if(n===5||n===10){
    bench(n===5?'第二章 · 影像配准':'第四章 · 数字取色',n===5?'让远山与亭台重合':'试一笔山间的颜色','<div id="inset"></div>');
-   disposing=(n===5?window.registerBench:window.colorBench)($('inset'),{plates:ref.plates,image:ref.artwork,done:()=>go(n+1)})
+   disposing=(n===5?window.registerBench:window.colorBench)($('inset'),{plates:ref.plates,image:ref.artwork,done:()=>n===5?shift.saveStep(6):go(n+1)})
   }
   if(n===8)verdict();
   if(n===11)restore();

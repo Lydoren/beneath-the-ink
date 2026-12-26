@@ -1,5 +1,5 @@
 // 双联展签与独幅展签。两张局部图始终从相同原稿坐标裁出。
-window.exhibitPrint=function exhibitPrint({artwork,plates,ending,guess}){
+window.exhibitPrint=function exhibitPrint({artwork,plates,ending,guess,signature}){
  const sheet=Object.assign(document.createElement('canvas'),{width:3840,height:2160});
  const c=sheet.getContext('2d',{alpha:false}),dual=ending==='dual';
  const night='#08292a',ink='#103634',gold='#e2b96f',ivory='#ffedc4',muted='#a68650',red='#a93722';
@@ -56,7 +56,7 @@ window.exhibitPrint=function exhibitPrint({artwork,plates,ending,guess}){
  type(dual?'两图并看，留问江上。':'一舟入画，底稿另记。',126,1890,65,ivory,600,'left',746);
  type('溪山访隐图',1108,145,96,ink,700);
  border(1652,107,276,81,red,3);type('数字副本',1790,148,49,red,600,'center');
- type('丹 青 探 微    /    个 人 展 签',3724,149,46,ink,500,'right');
+ type(signature?'修复记录　/　'+signature:'丹 青 探 微    /    个 人 展 签',3724,149,50,ink,500,'right',1520);
  const crop=[290,568,350,138];
  if(dual){
   rule(1110,245,2610);

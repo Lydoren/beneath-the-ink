@@ -8,18 +8,22 @@
 <title>画里还有一幅画 · 丹青探微</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="assets/cover.webp?v=310" as="image" fetchpriority="high">
-<link rel="stylesheet" href="style.css?v=420">
-<link rel="stylesheet" href="story.css?v=420">
+<link rel="stylesheet" href="style.css?v=510">
+<link rel="stylesheet" href="story.css?v=510">
+<link rel="stylesheet" href="workshop.css?v=510">
 <script defer src="sound.js?v=310"></script>
 <script defer src="pigments.js?v=310"></script>
 <script defer src="optics.js?v=310"></script>
 <script defer src="folio.js?v=310"></script>
 <script defer src="light.js?v=310"></script>
-<script defer src="register.js?v=420"></script>
-<script defer src="color.js?v=420"></script>
-<script defer src="print.js?v=420"></script>
-<script defer src="story.js?v=420"></script>
-<script defer src="studio.js?v=420"></script>
+<script defer src="register.js?v=510"></script>
+<script defer src="color.js?v=510"></script>
+<script defer src="print.js?v=510"></script>
+<script defer src="dark.js?v=510"></script>
+<script defer src="fragments.js?v=510"></script>
+<script defer src="workshop.js?v=510"></script>
+<script defer src="story.js?v=510"></script>
+<script defer src="studio.js?v=510"></script>
 </head>
 <body data-page="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -177,7 +181,9 @@
  <a href="https://www.nationalgallery.org.uk/paintings/glossary/infrared" target="_blank" rel="noopener">英国国家美术馆 · 红外反射成像 ↗</a>
  <a href="https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/condition-reporting-paintings-examination-techniques.html" target="_blank" rel="noopener">加拿大文物保护研究所 · 绘画检查技术 ↗</a>
  <a href="https://www.nationalgallery.org.uk/research/research-partnerships/multimodal-analytical-imaging-of-old-master-paintings-addressing-the-challenges-of-registration-mosaic-construction-and-image-resolution" target="_blank" rel="noopener">英国国家美术馆 · 影像配准与拼接 ↗</a>
- <a href="https://londoncharter.org/fileadmin/templates/main/docs/london_charter_2_1_en.pdf#page=8" target="_blank" rel="noopener">《伦敦宪章》 · 数字呈现的依据与记录 ↗</a></p>
+ <a href="https://londoncharter.org/fileadmin/templates/main/docs/london_charter_2_1_en.pdf#page=8" target="_blank" rel="noopener">《伦敦宪章》 · 数字呈现的依据与记录 ↗</a>
+ <a href="https://www.canada.ca/en/conservation-institute/services/conservation-preservation-publications/canadian-conservation-institute-notes/care-black-white-photographic-negatives-glass-plate.html" target="_blank" rel="noopener">加拿大文物保护研究所 · 玻璃底片 ↗</a>
+ <a href="https://www.ilfordphoto.com/wp/wp-content/uploads/2017/04/Making-your-first-print.pdf#page=8" target="_blank" rel="noopener">ILFORD · 黑白印相 ↗</a></p>
  <p class="fine">鼠标滚轮或双指缩放。修复时按住空格拖动画布，触屏可用双指平移。点“声音”开启合成环境音。声景导览配有字幕，随时可暂停。按 F 进入或退出沉浸，按 1、2、3 切换成像，按 L 使用探照镜。外部资料需要联网。</p>
 </template>
 <div id="message" role="status"></div>
@@ -185,6 +191,8 @@
  <div id="nightArt" aria-hidden="true"></div>
  <div id="caseBar">
   <button id="endStory"><svg viewBox="0 0 24 24"><path d="M16 3 7 12l9 9"/></svg>退出故事</button>
+  <button id="toRoom" title="回到修复室">修复室</button>
+  <div id="shiftLabel">夜班修复室 <span id="shiftTime"></span></div>
   <div id="chapters" aria-label="故事进度"></div>
   <div class="caseTools">
    <button id="caseFile"><svg><use href="#book"/></svg>卷宗</button>
